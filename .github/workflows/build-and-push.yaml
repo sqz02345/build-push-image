@@ -1,0 +1,48 @@
+name: Build and Push Image
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Checkout your repo
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Log in to Docker Hub
+      - name: Docker login
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Build the image
+      - name: Build image
+        run: |
+          docker build -t flask-k3s-demo:latest .
+
+      # Tag the image with two tags:
+      # 1. latest
+      # 2. the commit SHA (so every build is unique)
+      - name: Tag image
+        run: |
+          SHORT_SHA=${GITHUB_SHA::7}
+          docker tag flask-k3s-demo:latest sqz023/flask-k3s-demo:latest
+          docker tag flask-k3s-demo:latest sqz023/flask-k3s-demo:${SHORT_SHA}
+          echo "IMAGE_TAG=${SHORT_SHA}" >> $GITHUB_ENV
+
+      # Push both tags
+      - name: Push image
+        run: |
+          docker push sqz023/flask-k3s-demo:latest
+          docker push sqz023/flask-k3s-demo:${IMAGE_TAG}
+
+      # Show what we pushed (nice for logs)
+      - name: Show pushed tag
+        run: |
+          echo "Pushed sqz023/flask-k3s-demo:${IMAGE_TAG}"
